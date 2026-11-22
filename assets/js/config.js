@@ -35,10 +35,10 @@ window.DUCKLOPS_CONFIG = {
      and confetti at release. 30 minutes after, the site goes back to
      normal by itself. eventMode: false skips it for this video.        */
   nextVideo: {
-    date: "2026-11-22T16:30",
+    date: "2026-11-29T16:30",
     label: "",
     url: "",
-    pushedBack: 0,
+    pushedBack: 7,
     eventMode: true
   },
 
