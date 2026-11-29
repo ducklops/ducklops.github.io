@@ -35,8 +35,8 @@ window.DUCKLOPS_CONFIG = {
      and confetti at release. 30 minutes after, the site goes back to
      normal by itself. eventMode: false skips it for this video.        */
   nextVideo: {
-    date: "2026-11-29T16:30",
-    label: "",
+    date: "2026-11-30T16:30",
+    label: "I Ranked The MAMMALS in Prehistoric Kingdom",
     url: "",
     pushedBack: 8,
     eventMode: true
@@ -63,10 +63,10 @@ window.DUCKLOPS_CONFIG = {
      homeOnly: true = only on the home page, false = whichever page
      they land on first.                                                 */
   popup: {
-    on: false,
-    id: "notice-5",
+    on: true,
+    id: "notice-6",
     title: "NOTICE.TXT",
-    message: "",
+    message: "Due to technical issues uploading the video to YouTube, it has been postponed 24 hours. Members will be able to access the video as soon as processing is complete, and its title has been announced!",
     button: "OK",
     link: "https://www.youtube.com/channel/UCfzosx6K6cPJolK7zgRDAqg/join",                          // optional extra button, e.g. "https://youtu.be/..."
     linkText: "Access early",

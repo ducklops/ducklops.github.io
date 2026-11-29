@@ -25,6 +25,15 @@
 
 window.READABLES = [
   {
+    slug: "i-ranked-the-mammals-in-prehistoric-kingdom",
+    title: "I Ranked The MAMMALS in Prehistoric Kingdom",
+    videoId: "f7EzaupwHrA",
+    author: "Harry",
+    date: "2026-12-06",
+    summary: "There’s a whole group of animals in Prehistoric Kingdom that go mostly unnoticed, but what if I told you that the mammals are one of the most underrated features of the game. In this video, I count down to the best mammal in Prehistoric Kingdom.",
+    releaseAt: "2026-12-06T16:30"
+  },
+  {
     slug: "i-counted-down-every-dinosaur-in-prehistoric-kingdom",
     title: "I Counted Down EVERY Dinosaur in Prehistoric Kingdom",
     videoId: "IpnuKrPoOUM",
