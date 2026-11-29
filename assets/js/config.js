@@ -38,7 +38,7 @@ window.DUCKLOPS_CONFIG = {
     date: "2026-11-29T16:30",
     label: "",
     url: "",
-    pushedBack: 7,
+    pushedBack: 8,
     eventMode: true
   },
 
