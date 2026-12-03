@@ -74,6 +74,47 @@ window.DUCKLOPS_CONFIG = {
     delay: 1.5                         // seconds before it appears
   },
 
+  /* --- Downtime ---------------------------------------------------------
+     For emergencies, maintenance, or when something the site relies on
+     (like YouTube) isn't working. While it's on, every page sends visitors
+     to ducklops.com/down instead. Only the Console (/admin/) still opens.
+     Easiest to run from the Console's Downtime tab, which also keeps the
+     uptime log (assets/data/uptime.json) for you.
+
+     on: true takes the site down, false brings it back.
+     id: any word, new for each outage (the Console makes one for you).
+     type: "maintenance", "outage" (emergency) or "service" (something we rely on).
+     service: for type "service", what's down, e.g. "YouTube".
+     title / message: what the page says. Leave "" for the standard wording.
+     since: when it went down (UK time), e.g. "2026-12-03T18:00". A time in
+       the future schedules it: the site stays up until then.
+     until: when you expect it back (UK time). Optional; "" = not sure yet.
+     autoEnd: true = the site comes back by itself at "until".
+     updates: progress notes shown on the page, newest first.
+     links: where people can follow along while it's down.
+     notify: show the "Ping me when it's back" button.
+     history: show the uptime log on the page.
+     bots: true = search engines still see the normal site.            */
+  downtime: {
+    on: false,
+    id: "",
+    type: "maintenance",
+    service: "",
+    title: "",
+    message: "",
+    since: "",
+    until: "",
+    autoEnd: false,
+    updates: [],
+    links: [
+      {"label":"Bluesky","url":"https://bsky.app/profile/ducklops.com"},
+      {"label":"YouTube community","url":"https://youtube.com/@ducklops/posts"}
+    ],
+    notify: true,
+    history: true,
+    bots: false
+  },
+
   /* --- Messages that scroll along the desktop taskbar ----------------- */
   ticker: [
     "Welcome to DucklopsOS. Mind the ducks.",

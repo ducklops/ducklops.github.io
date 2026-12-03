@@ -21,6 +21,8 @@ home/index.html         redirect: old /home link -> new homepage
 404.html                "Duck not found" page
 admin/                  the Console: edit everything below from a web page
 special/                Event Mode: the countdown stage before a new video (automatic)
+down/                   Downtime: the status page shown while the site is closed
+assets/data/uptime.json the downtime log (the Console keeps it for you)
 assets/js/config.js     <-- day-to-day settings (latest video, next drop, API key)
 assets/css/style.css    all the styling
 assets/fonts/           Black Han Sans + Tiny5 (self-hosted, OFL licence)
@@ -108,6 +110,37 @@ Good to know:
 - It works in Frutiger Aero mode too (and the toggle is on the stage).
 - Sound is off unless the visitor turns it on. People who've turned animations off get a still stage.
 - To rehearse it any time: **Preview the stage** / **Preview the release** in the Console, or `/special/?demo` (`&in=60` for a 60-second countdown, `&live` to jump to the release).
+
+### Downtime (closing the site)
+For emergencies, maintenance, or when something the site relies on (like YouTube or the video grabber) isn't working. While it's on, every page sends visitors to **ducklops.com/down**, and only the Console (/admin/) still opens.
+
+The status page shows:
+- what's happening (maintenance, an emergency, or a service that's down), in your words or the standard wording
+- a **Down for** counter, and **Expected back** with a countdown and progress bar if you give a time
+- **Updates** you post while it's down, newest first
+- **Keep me posted**: a "Ping me when it's back" button (a notification and a quack, while the page is open) and follow-along links
+- the **uptime log**: uptime for the last 30 and 90 days, a bar for each of the last 90 days, and a table of past downtime
+
+It checks for news every minute, so updates and the all-clear appear without a refresh. When the site comes back, people who were sent there get a "We're back!" screen and are taken back to the page they wanted. Visited when nothing's wrong, /down/ is a normal status page ("All systems go").
+
+Run it all from the Console's **Downtime** tab:
+1. Pick the kind of downtime, and optionally a headline, message and expected time (quick picks: 30 min to 1 day). Press **Take the site down**, then **Publish**.
+2. Post updates as you go (**Add update**, then **Publish**).
+3. When it's fixed, press **Bring the site back** (add a note for the log if you like), then **Publish**. It goes into the uptime log automatically.
+
+Also in that tab:
+- **Down since** in the future schedules it: the site stays up until then. **Bring the site back by itself at the expected time** ends it automatically (press Bring the site back afterwards to log it).
+- **Preview the page** / **Preview "we're back"** show it with your unpublished settings. Nobody else sees them.
+- **Look around on this device** lets your browser see the normal site during downtime, with a yellow reminder in the corner. Everyone else still gets the status page.
+- **Let search engines keep seeing the normal site** helps if it's down for days.
+- The **Uptime log** section lets you fix, add or delete entries, and set the day records began.
+
+By hand: `downtime` in `assets/js/config.js` (each setting is explained there) and `assets/data/uptime.json`.
+
+Good to know:
+- Downtime wins over Event Mode.
+- GitHub Pages lets browsers keep a copy of the settings for up to about 10 minutes, so someone mid-visit may take a few minutes to be sent to the status page. The status page itself always asks for the latest.
+- Like the Readables lock, this closes the pages, not the files: someone who knows a file's exact address could still open it.
 
 ### Scrolling banner
 Edit `assets/js/config.js` → `banner`. Set `on: true` to show it across the top of every page, `on: false` to hide it. Put your lines in `messages` (each in quotes, comma between them). `link` is optional and makes the banner clickable.

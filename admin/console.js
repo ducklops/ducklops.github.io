@@ -13,6 +13,7 @@
     posts: "readables/posts.js",
     corrections: "corrections/index.html",
     members: "memberships/index.html",
+    uptime: "assets/data/uptime.json",
     md: function (slug) { return "readables/posts/" + slug + ".md"; }
   };
   var LS_REPO = "ducklops-console-repo", LS_TOKEN = "ducklops-console-token";
@@ -27,6 +28,7 @@
     mdExists: {},         // slug -> sha of the file in the repo (if any)
     removedSlugs: [],     // posts deleted this session
     dirty: {},            // config / posts / corrections / members -> true
+    uptime: null, uptime0: null,   // assets/data/uptime.json (the downtime log)
     tab: "videos",
     view: null            // { kind: "post"|"corr", index, isNew }
   };
@@ -193,6 +195,7 @@
     ["nextVideo", ["date", "label", "url", "pushedBack", "eventMode"]],
     ["banner", ["on", "messages", "link", "speed"]],
     ["popup", ["on", "id", "title", "message", "button", "link", "linkText", "homeOnly", "delay"]],
+    ["downtime", ["on", "id", "type", "service", "title", "message", "since", "until", "autoEnd", "updates", "links", "notify", "history", "bots"]],
     [null, ["ticker"]]
   ];
   function genConfig() {
@@ -312,6 +315,7 @@
   function changes() {
     var out = [];
     if (S.dirty.config) out.push({ path: P.config, label: "Site settings", gen: genConfig });
+    if (S.uptime && !same(S.uptime, S.uptime0)) out.push({ path: P.uptime, label: "Uptime log", gen: function () { return JSON.stringify(S.uptime, null, 2) + "\n"; } });
     if (S.dirty.posts) out.push({ path: P.posts, label: "Readables list", gen: genPosts });
     if (S.dirty.posts) out.push({ path: "sitemap.xml", label: "Sitemap (for Google)", gen: genSitemap });
     Object.keys(S.mdDirty).forEach(function (slug) {
@@ -398,6 +402,7 @@
     c.banner = c.banner || { on: false, messages: [], link: "", speed: 60 };
     c.popup = c.popup || { on: false, id: "notice-1", title: "NOTICE.TXT", message: "", button: "OK", link: "", linkText: "Take a look", homeOnly: true, delay: 1.5 };
     c.ticker = c.ticker || [];
+    c.downtime = Object.assign({ on: false, id: "", type: "maintenance", service: "", title: "", message: "", since: "", until: "", autoEnd: false, updates: [], links: [], notify: true, history: true, bots: false }, c.downtime || {});
     return c;
   }
   function cfgCheck() { if (same(pick(S.cfg), pick(S.cfg0))) delete S.dirty.config; else S.dirty.config = true; }
@@ -413,14 +418,20 @@
     S.posts = clone(evalGlobal(S.files[P.posts].text, "READABLES") || []);
     S.corr = parseCorrections(S.files[P.corrections].text);
     S.members = parseMembers(S.files[P.members].text);
+    var up = await getFile(P.uptime, ref).catch(function () { return null; });
+    if (up) { S.files[P.uptime] = up; }
+    try { S.uptime = up ? JSON.parse(up.text) : null; } catch (e) { S.uptime = null; }
+    if (!S.uptime || typeof S.uptime !== "object") S.uptime = { trackingSince: ukDay(Date.now()), incidents: [] };
+    S.uptime.incidents = S.uptime.incidents || [];
+    S.uptime0 = up ? clone(S.uptime) : null;
     S.md = {}; S.mdDirty = {}; S.mdExists = {}; S.removedSlugs = []; S.dirty = {}; S.view = null;
     setStatus("Connected · " + S.repo);
     render();
   }
 
   /* ---------------- main screen ---------------- */
-  var TABS = [["videos", "Videos"], ["notices", "Banner & pop-up"], ["ticker", "Ticker"], ["readables", "Readables"], ["corrections", "Corrections"], ["members", "Members"]];
-  var TAB_DIRTY = { videos: "config", notices: "config", ticker: "config", readables: "posts", corrections: "corrections", members: "members" };
+  var TABS = [["videos", "Videos"], ["notices", "Banner & pop-up"], ["downtime", "Downtime"], ["ticker", "Ticker"], ["readables", "Readables"], ["corrections", "Corrections"], ["members", "Members"]];
+  var TAB_DIRTY = { videos: "config", notices: "config", downtime: "config", ticker: "config", readables: "posts", corrections: "corrections", members: "members" };
 
   function render() {
     app.innerHTML =
@@ -444,6 +455,7 @@
     app.querySelectorAll("[data-tab]").forEach(function (b) {
       var d = TAB_DIRTY[b.getAttribute("data-tab")], on = d === "posts" ? (S.dirty.posts || Object.keys(S.mdDirty).length) : S.dirty[d];
       if (d === "config") on = configTabDirty(b.getAttribute("data-tab"));
+      if (b.getAttribute("data-tab") === "downtime" && S.uptime && !same(S.uptime, S.uptime0)) on = true;
       var dot = b.querySelector(".dot");
       if (on && !dot) b.insertAdjacentHTML("beforeend", '<span class="dot" title="Unpublished changes"></span>');
       if (!on && dot) dot.remove();
@@ -451,7 +463,7 @@
   }
   function configTabDirty(tab) {
     if (!S.cfg0) return false;
-    var groups = { videos: ["latestVideo", "nextVideo"], notices: ["banner", "popup"], ticker: ["ticker"] }[tab];
+    var groups = { videos: ["latestVideo", "nextVideo"], notices: ["banner", "popup"], downtime: ["downtime"], ticker: ["ticker"] }[tab];
     return groups.some(function (g) { return !same(S.cfg[g], S.cfg0[g]); });
   }
 
@@ -468,7 +480,7 @@
 
   function renderPane() {
     var pane = document.getElementById("pane");
-    ({ videos: paneVideos, notices: paneNotices, ticker: paneTicker, readables: paneReadables, corrections: paneCorrections, members: paneMembers })[S.tab](pane);
+    ({ videos: paneVideos, notices: paneNotices, downtime: paneDowntime, ticker: paneTicker, readables: paneReadables, corrections: paneCorrections, members: paneMembers })[S.tab](pane);
   }
 
   /* generic binding: data-bind="nextVideo.date" data-type="num|bool|lines|yt" */
@@ -491,7 +503,7 @@
       });
     });
   }
-  function pick(c) { return { a: c.latestVideo, b: c.nextVideo, c: c.banner, d: c.popup, e: c.ticker }; }
+  function pick(c) { return { a: c.latestVideo, b: c.nextVideo, c: c.banner, d: c.popup, e: c.ticker, f: c.downtime }; }
   function switchHTML(path) {
     return '<div class="switch" data-switch="' + path + '"><button type="button" data-v="1">On</button><button type="button" class="off" data-v="0">Off</button></div>';
   }
@@ -601,6 +613,240 @@
       var inp = slipDays.querySelector("input");
       var v = slipSel.value === "custom" ? (+inp.value || 3) : +slipSel.value;
       inp.value = v; inp.dispatchEvent(new Event("input"));
+    });
+  }
+
+  /* ---------- Downtime tab ---------- */
+  var DOWN_KINDS = {
+    maintenance: { label: "Maintenance", title: "Back soon", msg: "DucklopsOS is having a bit of a tidy-up, so the site's closed for now. Grab some bread and check back shortly." },
+    outage: { label: "Emergency", title: "We've hit a snag", msg: "Something's gone wrong and the site is offline while it gets fixed. Sorry about that!" },
+    service: { label: "A service is down", title: "Waiting on {service}", msg: "Something the site relies on ({service}) isn't working right now, so the site is paused until it's back." }
+  };
+  var UPDATE_LABELS = [["investigating", "Looking into it"], ["identified", "Found the problem"], ["fixing", "Fixing it"], ["monitoring", "Keeping an eye on it"], ["update", "Update"], ["resolved", "Fixed"]];
+  var DOWN_DRAFT = "ducklops-down-draft";
+  function ukStamp(t) {     // moment t -> "YYYY-MM-DDTHH:MM" as UK clocks show it
+    try {
+      var o = {};
+      new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date(t)).forEach(function (p) { o[p.type] = p.value; });
+      return o.year + "-" + o.month + "-" + o.day + "T" + o.hour + ":" + o.minute;
+    } catch (e) { return new Date(t).toISOString().slice(0, 16); }
+  }
+  function ukT(s) { var E = window.DucklopsEvent; return E ? E.ukTime(s) : null; }
+  function durWords(ms) {
+    var m = Math.max(1, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    return d ? d + "d" + (h ? " " + h + "h" : "") : h ? h + "h" + (mm ? " " + mm + "m" : "") : mm + "m";
+  }
+  function downLive() { var D = window.DucklopsDown; return D ? D.info({ downtime: S.cfg0.downtime }) : null; }
+  function downDraft() { var D = window.DucklopsDown; return D ? D.info({ downtime: S.cfg.downtime }) : null; }
+  function writeDownDraft() {
+    try { window.localStorage.setItem(DOWN_DRAFT, JSON.stringify({ downtime: Object.assign({}, S.cfg.downtime, { on: true }), uptime: S.uptime })); return true; }
+    catch (e) { return false; }
+  }
+
+  function paneDowntime(pane) {
+    var d = S.cfg.downtime, D = window.DucklopsDown;
+    var H = '<span class="hint" style="text-transform:none;letter-spacing:0">';
+    var on = !!d.on;
+    var k = DOWN_KINDS[d.type] || DOWN_KINDS.maintenance;
+    pane.innerHTML =
+      '<div id="dn-state"></div>' +
+      '<div class="actions" style="margin:0 0 8px">' +
+        (on ? '<button class="btn btn--green" type="button" id="dn-end">Bring the site back</button>'
+            : '<button class="btn btn--ink" type="button" id="dn-start">Take the site down</button>') +
+        '<button class="btn" type="button" id="dn-prev">Preview the page</button>' +
+        '<button class="btn" type="button" id="dn-prev-back">Preview "we\'re back"</button>' +
+        '<a class="btn" href="../down/" target="_blank" rel="noopener">Live status page ›</a>' +
+      "</div>" +
+      (on ? '<label class="field" style="margin-top:12px"><span>Note for the uptime log when it\'s back (optional)</span><input type="text" id="dn-note" placeholder="e.g. Moved to a faster server">' + H + "Shown in the Past downtime table.</span></label>" : "") +
+      '<p class="hint">While it\'s on, every page sends visitors to <code>/down/</code>. This console still works. Nothing changes until you press <b>Publish</b>, and visitors already on the status page see changes within a minute.</p>' +
+
+      "<h2>What's happening</h2>" +
+      '<div class="row"><label class="field"><span>Kind of downtime</span><select data-bind="downtime.type">' +
+        '<option value="maintenance">Maintenance (planned)</option><option value="outage">Emergency (something broke)</option><option value="service">A service we rely on is down</option></select></label>' +
+      '<label class="field" id="dn-svc"><span>Which service?</span><input type="text" data-bind="downtime.service" placeholder="e.g. YouTube, the video grabber">' + H + "Fills in {service} in the wording.</span></label></div>" +
+      '<label class="field"><span>Headline</span><input type="text" data-bind="downtime.title" id="dn-title" maxlength="60">' + H + "Leave blank for the standard one (shown greyed out).</span></label>" +
+      '<label class="field"><span>Message (new line = new paragraph)</span><textarea data-bind="downtime.message" id="dn-msg" rows="3"></textarea></label>' +
+
+      "<h2>Timing</h2>" +
+      '<div class="row"><label class="field"><span>Down since (UK time)</span><input type="datetime-local" data-bind="downtime.since" id="dn-since">' + H + "Starts the \"down for\" counter. A time in the future schedules it: the site stays up until then.</span></label>" +
+      '<label class="field"><span>Expected back (UK time, optional)</span><input type="datetime-local" data-bind="downtime.until" id="dn-until">' + H + "Shows a countdown and a progress bar. Leave blank if you're not sure.</span></label></div>" +
+      '<div class="actions" style="margin:-6px 0 14px" id="dn-quick"><span class="hint" style="margin:0">Back in:</span>' +
+        [[30, "30 min"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"], [1440, "1 day"], [0, "Not sure"]].map(function (q) { return '<button class="btn small" type="button" data-mins="' + q[0] + '">' + q[1] + "</button>"; }).join("") +
+      "</div>" +
+      '<label class="check"><input type="checkbox" data-bind="downtime.autoEnd"> Bring the site back by itself at the expected time</label>' +
+
+      "<h2>Updates</h2>" +
+      '<p class="hint" style="margin:-4px 0 12px">Progress notes, newest at the top of the page. Cleared when the site comes back.</p>' +
+      '<div id="dn-ups"></div>' +
+      '<div class="row" style="margin-top:12px"><label class="field" style="max-width:260px"><span>Label</span><select id="dn-ul">' + UPDATE_LABELS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="field"><span>Update</span><input type="text" id="dn-ut" placeholder="e.g. Found it, swapping the server over now"></label></div>' +
+      '<div class="actions" style="margin:-6px 0 0"><button class="btn small" type="button" id="dn-uadd">Add update</button></div>' +
+
+      "<h2>Keeping people posted</h2>" +
+      '<label class="field"><span>Follow-along links (one per line: Label | link)</span><textarea id="dn-links" rows="3" placeholder="Bluesky | https://bsky.app/profile/ducklops.com"></textarea>' + H + "Where news goes while the site's down. A sign-up form link works here too.</span></label>" +
+      '<label class="check"><input type="checkbox" data-bind="downtime.notify"> Show the "Ping me when it\'s back" button (a notification and a quack when it\'s back, while the page is open)</label>' +
+      '<label class="check"><input type="checkbox" data-bind="downtime.history"> Show the uptime log on the status page</label>' +
+      '<label class="check"><input type="checkbox" data-bind="downtime.bots"> Let search engines keep seeing the normal site (helps Google if it\'s down for days)</label>' +
+
+      "<h2>Look around while it's down</h2>" +
+      '<p class="hint" style="margin:-4px 0 12px">Lets this browser see the normal site during downtime, with a yellow reminder in the corner. Everyone else still gets the status page. Ends by itself when the downtime does.</p>' +
+      '<div class="actions" style="margin:0"><button class="btn" type="button" id="dn-bypass"></button></div>' +
+
+      "<h2>Uptime log</h2>" +
+      '<div id="dn-log"></div>';
+
+    var $ = function (id) { return pane.querySelector("#" + id); };
+    $("dn-title").placeholder = k.title;
+    $("dn-msg").placeholder = k.msg;
+    $("dn-links").value = (d.links || []).map(function (l) { return (l.label ? l.label + " | " : "") + l.url; }).join("\n");
+
+    function state() {
+      var live = downLive(), draft = downDraft(), box = $("dn-state");
+      if (!live || !draft) return;
+      var kind = "ok", txt, now = Date.now();
+      if (D.active(live)) { kind = "err"; txt = "The site is DOWN for visitors" + (live.since != null ? ", since " + ukLong(live.since) + " (" + durWords(now - live.since) + ")" : "") + "."; }
+      else if (live.on && live.since != null && live.since > now) { kind = "warn"; txt = "Downtime is scheduled: the site closes " + ukLong(live.since) + " (" + fromNow(live.since) + ")."; }
+      else if (live.on && live.autoEnd) { kind = "warn"; txt = "The site came back by itself at " + ukLong(live.until) + ". Press Bring the site back to log it."; }
+      else txt = "The site is UP. Everything's normal.";
+      if (!same(S.cfg.downtime, S.cfg0.downtime)) {
+        if (kind === "ok") kind = "warn";
+        txt += " Publish to make your changes live: ";
+        txt += draft.on ? (D.active(draft) ? "the site will go down." : draft.since != null && draft.since > now ? "downtime will be scheduled for " + ukLong(draft.since) + "." : "the site will stay up.") : "the site will be up.";
+      }
+      box.innerHTML = '<div class="msg ' + kind + '">' + esc(txt) + "</div>";
+      $("dn-svc").hidden = d.type !== "service";
+      var t = DOWN_KINDS[d.type] || DOWN_KINDS.maintenance;
+      $("dn-title").placeholder = t.title; $("dn-msg").placeholder = t.msg;
+      var by = $("dn-bypass"), mine = false;
+      try { mine = live.on && window.localStorage.getItem(D.BYPASS) === live.id; } catch (e) {}
+      by.textContent = mine ? "Stop looking around" : "Look around on this device";
+      by.disabled = !mine && !D.active(live);
+      by.title = by.disabled ? "Only while downtime is live" : "";
+    }
+
+    function ups() {
+      var list = d.updates || [];
+      $("dn-ups").innerHTML = list.length ? '<div class="list">' + list.map(function (u, i) {
+        var lab = (UPDATE_LABELS.filter(function (l) { return l[0] === u.label; })[0] || [0, u.label || ""])[1];
+        return '<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">' + esc(u.text) + '</div><div class="m">' + esc(lab) + " · " + esc(ukT(u.at) != null ? ukLong(ukT(u.at)) : u.at) + '</div></div><div class="b"><button class="btn small danger" type="button" data-del="' + i + '">Remove</button></div></div>';
+      }).join("") + "</div>" : '<p class="hint">No updates yet.</p>';
+    }
+
+    function logList() {
+      var L = S.uptime, list = L.incidents;
+      $("dn-log").innerHTML =
+        '<p class="hint" style="margin:-4px 0 12px">Every outage is added here automatically when you bring the site back. You can fix or add entries by hand.</p>' +
+        '<label class="field" style="max-width:260px"><span>Records began</span><input type="date" id="dn-track" value="' + esc(L.trackingSince || "") + '">' + H + "Uptime is worked out from this day.</span></label>" +
+        (list.length ? list.map(function (x, i) {
+          var s = ukT(x.start), e = ukT(x.end);
+          return '<div class="fix" data-i="' + i + '"><div class="fix-head"><span>' + esc(s != null ? ukLong(s) : "No start time") + (s != null && e != null ? " · " + durWords(e - s) : "") + '</span><button class="btn small danger" type="button" data-ldel="' + i + '">Delete</button></div>' +
+            '<div class="row"><label class="field"><span>What happened</span><input type="text" data-lk="title" value="' + esc(x.title || "") + '" placeholder="' + esc((DOWN_KINDS[x.type] || DOWN_KINDS.maintenance).label) + '"></label>' +
+            '<label class="field"><span>Kind</span><select data-lk="type"><option value="maintenance">Maintenance</option><option value="outage">Emergency</option><option value="service">Service down</option></select></label></div>' +
+            '<div class="row"><label class="field"><span>Down from (UK)</span><input type="datetime-local" data-lk="start" value="' + esc(x.start || "") + '"></label>' +
+            '<label class="field"><span>Back at (UK)</span><input type="datetime-local" data-lk="end" value="' + esc(x.end || "") + '"></label></div>' +
+            '<label class="field"><span>Note</span><input type="text" data-lk="note" value="' + esc(x.note || "") + '"></label></div>';
+        }).join("") : '<p class="hint">Nothing logged yet.</p>') +
+        '<div class="actions"><button class="btn small" type="button" id="dn-ladd">+ Add a past outage</button></div>';
+      $("dn-log").querySelectorAll(".fix").forEach(function (box) {
+        var x = list[+box.getAttribute("data-i")];
+        box.querySelector('[data-lk="type"]').value = x.type || "maintenance";
+      });
+    }
+
+    bindInputs(pane, function () { state(); });
+    $("dn-svc").hidden = d.type !== "service";
+    ups(); logList(); state();
+
+    function changed() { cfgCheck(); refreshBar(); state(); }
+    function newId() { return "down-" + ukStamp(Date.now()).replace(/[^\d]/g, "").slice(2, 12); }
+
+    var startBtn = $("dn-start");
+    if (startBtn) startBtn.addEventListener("click", function () {
+      var now = Date.now(), since = ukT(d.since);
+      if (!d.since || since == null || since < now - 6 * 3600e3) d.since = ukStamp(now);   // now, unless you've typed a recent or future time
+      var until = ukT(d.until); if (until != null && until < now) d.until = "";
+      d.id = newId(); d.on = true; d.updates = [];
+      changed(); renderPane();
+    });
+    var endBtn = $("dn-end");
+    if (endBtn) endBtn.addEventListener("click", function () {
+      var live = downLive(), now = Date.now();
+      var went = live && live.on && live.id === String(d.id || d.since) && live.since != null && live.since <= now;   // it really was down for visitors
+      var msg = went ? "Bring the site back? This goes in the uptime log. Then press Publish." : "This downtime never went live, so it'll just be cancelled. Carry on?";
+      if (!confirm(msg)) return;
+      if (went) {
+        var end = live.autoEnd && live.until != null && live.until < now ? live.until : now;
+        S.uptime.incidents.unshift({ id: live.id, type: d.type, service: d.service || "", title: d.title || "", start: ukStamp(live.since), end: ukStamp(end), note: ($("dn-note") && $("dn-note").value.trim()) || "" });
+      }
+      d.on = false; d.updates = []; d.autoEnd = false; d.since = ""; d.until = ""; d.title = ""; d.message = "";
+      changed(); renderPane();
+    });
+
+    $("dn-quick").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-mins]"); if (!b) return;
+      var m = +b.getAttribute("data-mins"), base = Math.max(Date.now(), ukT(d.since) || 0);
+      d.until = m ? ukStamp(base + m * 60000) : "";
+      $("dn-until").value = d.until;
+      changed();
+    });
+
+    $("dn-uadd").addEventListener("click", function () {
+      var t = $("dn-ut").value.trim(); if (!t) { $("dn-ut").focus(); return; }
+      d.updates = [{ at: ukStamp(Date.now()), label: $("dn-ul").value, text: t }].concat(d.updates || []);
+      $("dn-ut").value = ""; ups(); changed();
+    });
+    $("dn-ut").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("dn-uadd").click(); } });
+    $("dn-ups").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-del]"); if (!b) return;
+      d.updates.splice(+b.getAttribute("data-del"), 1); ups(); changed();
+    });
+
+    $("dn-links").addEventListener("input", function () {
+      d.links = lines(this.value).map(function (l) {
+        var m = l.split("|"), url = m.pop().trim(), label = m.join("|").trim();
+        if (!/^(https?:|mailto:)/i.test(url)) url = /@/.test(url) && !/\//.test(url) ? "mailto:" + url : "https://" + url;
+        return { label: label, url: url };
+      });
+      changed();
+    });
+
+    function preview(back) {
+      if (!writeDownDraft()) { alert("Your browser blocked storage, so the preview can't open."); return; }
+      window.open("../down/?preview" + (back ? "=back" : ""), "_blank", "noopener");
+    }
+    $("dn-prev").addEventListener("click", function () { preview(false); });
+    $("dn-prev-back").addEventListener("click", function () { preview(true); });
+
+    $("dn-bypass").addEventListener("click", function () {
+      var live = downLive(), key = D.BYPASS;
+      try {
+        if (window.localStorage.getItem(key) === live.id) window.localStorage.removeItem(key);
+        else { window.localStorage.setItem(key, live.id); window.open("../", "_blank", "noopener"); }
+      } catch (e) { alert("Your browser blocked storage, so this can't be switched on."); }
+      state();
+    });
+
+    // the uptime log
+    var logBox = $("dn-log");
+    logBox.addEventListener("input", function (e) {
+      if (e.target.id === "dn-track") { S.uptime.trackingSince = e.target.value; refreshBar(); return; }
+      var f = e.target.closest("[data-lk]"), box = e.target.closest(".fix"); if (!f || !box) return;
+      S.uptime.incidents[+box.getAttribute("data-i")][f.getAttribute("data-lk")] = f.value;
+      refreshBar();
+    });
+    logBox.addEventListener("change", function (e) {
+      var f = e.target.closest('[data-lk="type"]'), box = e.target.closest(".fix"); if (!f || !box) return;
+      S.uptime.incidents[+box.getAttribute("data-i")].type = f.value; refreshBar();
+    });
+    logBox.addEventListener("click", function (e) {
+      var del = e.target.closest("[data-ldel]");
+      if (del) { if (!confirm("Delete this entry from the uptime log?")) return; S.uptime.incidents.splice(+del.getAttribute("data-ldel"), 1); logList(); refreshBar(); return; }
+      if (e.target.id === "dn-ladd") {
+        var end = Date.now() - 3600e3;
+        S.uptime.incidents.unshift({ id: "log-" + Date.now().toString(36), type: "outage", service: "", title: "", start: ukStamp(end - 3600e3), end: ukStamp(end), note: "" });
+        logList(); refreshBar();
+      }
     });
   }
 
@@ -994,7 +1240,12 @@
     list = list.filter(function (c) { return c.remove || c.content !== (S.files[c.path] ? S.files[c.path].text : null); });
     if (!list.length) { alert("Nothing has actually changed."); return; }
     var bits = [];
-    if (list.some(function (c) { return c.path === P.config; })) bits.push("settings");
+    if (list.some(function (c) { return c.path === P.config; })) {
+      var other = clone(S.cfg), other0 = clone(S.cfg0); delete other.downtime; delete other0.downtime;
+      if (!same(pick(other), pick(other0))) bits.push("settings");
+      if (!same(S.cfg.downtime, S.cfg0.downtime)) bits.push("downtime");
+    }
+    if (list.some(function (c) { return c.path === P.uptime; })) bits.push("uptime log");
     if (list.some(function (c) { return c.path === P.posts || /readables\/posts\//.test(c.path); })) bits.push("readables");
     if (list.some(function (c) { return c.path === P.corrections; })) bits.push("corrections");
     if (list.some(function (c) { return c.path === P.members; })) bits.push("members");
