@@ -63,7 +63,7 @@ window.DUCKLOPS_CONFIG = {
      homeOnly: true = only on the home page, false = whichever page
      they land on first.                                                 */
   popup: {
-    on: true,
+    on: false,
     id: "notice-6",
     title: "NOTICE.TXT",
     message: "Due to technical issues uploading the video to YouTube, it has been postponed 24 hours. Members will be able to access the video as soon as processing is complete, and its title has been announced!",
@@ -100,19 +100,26 @@ window.DUCKLOPS_CONFIG = {
     id: "",
     type: "maintenance",
     service: "",
-    title: "",
-    message: "",
-    since: "",
-    until: "",
-    autoEnd: false,
-    updates: [],
+    title: "Maintenance Mode Test",
+    message: "We're just testing maintenance mode and the site will be back quicker than you can verbally abuse me on Twitter.",
+    since: "2026-12-03T18:15",
+    until: "2026-12-03T18:20",
+    autoEnd: true,
+    updates: [
+      {"at":"2026-12-03T18:16","label":"monitoring","text":"Double-checking"},
+      {"at":"2026-12-03T18:16","label":"fixing","text":"Repairing it for real"},
+      {"at":"2026-12-03T18:15","label":"identified","text":"Someone hit the server with a hammer again"},
+      {"at":"2026-12-03T18:15","label":"fixing","text":"Hitting it harder with my own hammer"},
+      {"at":"2026-12-03T18:15","label":"identified","text":"Someone hit the server with a hammer"},
+      {"at":"2026-12-03T18:15","label":"investigating","text":"Taking a magnifying glass to the server"}
+    ],
     links: [
       {"label":"Bluesky","url":"https://bsky.app/profile/ducklops.com"},
       {"label":"YouTube community","url":"https://youtube.com/@ducklops/posts"}
     ],
     notify: true,
     history: true,
-    bots: false
+    bots: true
   },
 
   /* --- Messages that scroll along the desktop taskbar ----------------- */
