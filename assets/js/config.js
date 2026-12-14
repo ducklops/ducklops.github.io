@@ -35,10 +35,10 @@ window.DUCKLOPS_CONFIG = {
      and confetti at release. 30 minutes after, the site goes back to
      normal by itself. eventMode: false skips it for this video.        */
   nextVideo: {
-    date: "2026-11-30T16:30",
-    label: "I Ranked The MAMMALS in Prehistoric Kingdom",
-    url: "",
-    pushedBack: 8,
+    date: "2026-12-15T18:00",
+    label: "EVERYTHING To Expect In Prehistoric Kingdom UPDATE 18",
+    url: "https://youtu.be/eOW5IG4Uu-A",
+    pushedBack: 2,
     eventMode: true
   },
 

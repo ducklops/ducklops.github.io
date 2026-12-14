@@ -25,6 +25,16 @@
 
 window.READABLES = [
   {
+    slug: "everything-to-expect-in-prehistoric-kingdom-update-18",
+    title: "EVERYTHING To Expect In Prehistoric Kingdom UPDATE 18",
+    videoId: "eOW5IG4Uu-A",
+    author: "Harry",
+    date: "2026-12-20",
+    summary: "Update 18 is shaping up to be one of the biggest updates in Prehistoric Kingdom HISTORY. Let’s go through absolutely everything we can expect from it, include a few small things that I think will have a pretty significant implication for the future of PK.",
+    minutes: 11,
+    releaseAt: "2026-12-20T16:30"
+  },
+  {
     slug: "i-ranked-the-mammals-in-prehistoric-kingdom",
     title: "I Ranked The MAMMALS in Prehistoric Kingdom",
     videoId: "f7EzaupwHrA",
